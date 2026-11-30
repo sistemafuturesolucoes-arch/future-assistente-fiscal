@@ -827,8 +827,8 @@
     const evidence = [
       document.title,
       location.pathname,
-      ...[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(isVisibleOnPage).map(el => el.innerText || ""),
-      ...[...document.querySelectorAll("label")].filter(isVisibleOnPage).slice(0, 80).map(el => el.innerText || "")
+      String(document.body?.innerText || "").slice(0, 7000),
+      ...[...document.querySelectorAll("h1,h2,h3,[role=heading],label,[role=tab]")].filter(isVisibleOnPage).slice(0, 120).map(el => el.innerText || "")
     ].join(" ").toLowerCase();
     return /\\b(ciot|ct-e|cte|ct\\s*e|mdf-e|mdfe|manifesto de documentos fiscais|conhecimento de transporte|nota de transporte|transporte de cargas|transportador|rntrc|ve[ií]culo|placa do ve[ií]culo|motorista|tomador do servi[cç]o de transporte)\\b/i.test(evidence);
   }
@@ -851,7 +851,7 @@
       let value = "";
       if (control.matches("select")) {
         value = control.selectedOptions ? [...control.selectedOptions].map(option => option.textContent.trim()).filter(Boolean).join(", ") : control.value;
-      } else if (control.matches("[role=checkbox],[role=radio],[role=switch]")) {
+      } else if (control.matches('input[type="checkbox"],input[type="radio"],[role=checkbox],[role=radio],[role=switch]')) {
         value = control.getAttribute("aria-checked") || control.getAttribute("aria-pressed") || (control.checked ? "true" : "false");
         const visibleText = String(control.innerText || "").replace(/\\s+/g, " ").trim();
         if (visibleText && visibleText.length < 100) value += " (" + visibleText + ")";
@@ -897,10 +897,12 @@
     reviewWash = document.createElement("div");
     reviewWash.className = "review-wash";
     shadow.appendChild(reviewWash);
-    const transportReview = isTransportDocumentScreen();
-    const transportSnapshot = transportReview ? collectTransportReviewSnapshot() : "";
+    let transportReview = false;
+    let transportSnapshot = "";
     let issues;
     try {
+      transportReview = isTransportDocumentScreen();
+      transportSnapshot = transportReview ? collectTransportReviewSnapshot() : "";
       issues = collectDocumentIssues();
     } catch (error) {
       console.error("Falha ao coletar os erros visíveis do Emissor.", error);
@@ -945,7 +947,7 @@
       "RESPOSTA DIRETA E CURTA: comece pelo erro identificado e pelo código. Use este formato: ERRO: [o que a prefeitura rejeitou]. ONDE: [nome exato do campo destacado]. CORREÇÃO: [uma ação objetiva para o usuário conferir/fazer]. Se houver dois campos envolvidos, liste os dois separadamente. Explique por que em no máximo duas frases. Não comece com saudação, não faça introdução longa, não repita o manual e não gere roteiro genérico de emissão de nota.",
       "Use o Manual Future e os metadados da tela para explicar a correção. Separe erros confirmados de pontos que apenas merecem conferência. Não invente regras fiscais, NCM, CNAE, códigos, alíquotas ou valores. Se o contexto não permitir afirmar qual valor deve ser usado, diga exatamente qual campo conferir e qual informação falta; não mande alterar por tentativa.",
       transportReview
-        ? "A extensão leu apenas os valores de campos visíveis não sensíveis listados no snapshot. CPF, CNPJ, e-mail, telefone, chave de acesso e credenciais são omitidos por privacidade. Se o CNPJ não estiver legível no Emissor e for necessário para avaliar o enquadramento, cadastro ou regra fiscal, peça explicitamente ao usuário que informe o CNPJ da empresa/estabelecimento e aguarde a resposta para continuar a análise; não tente adivinhar. Não peça senhas, PINs ou certificados. Verifique cada campo efetivamente listado, indique campos vazios/obrigatórios, divergências e relações entre campos. Para cada achado, informe CAMPO, VALOR OBSERVADO (sem dados pessoais), PROBLEMA, COMO CONFERIR/CORRIGIR e o que ainda precisa ser confirmado. Diferencie erro comprovado de ponto de atenção. Se não houver dados suficientes, faça uma pergunta objetiva ao usuário e prossiga depois da resposta."
+        ? "A extensão leu apenas os valores de campos visíveis não sensíveis listados no snapshot. CPF, CNPJ, e-mail, telefone, chave de acesso e credenciais são omitidos por privacidade. Se o CNPJ não estiver legível no Emissor e for necessário para avaliar o enquadramento, cadastro ou regra fiscal, peça explicitamente ao usuário que informe o CNPJ da empresa/estabelecimento e aguarde a resposta para continuar a análise; não tente adivinhar. Não peça senhas, PINs ou certificados. Verifique cada campo efetivamente listado, indique campos vazios/obrigatórios, divergências e relações entre campos. Para cada achado, informe CAMPO, VALOR OBSERVADO (sem dados pessoais), PROBLEMA, COMO CONFERIR/CORRIGIR e o que ainda precisa ser confirmado. Diferencie erro comprovado de ponto de atenção. Se houver outras abas ou etapas do formulário não visíveis, diga que ainda não foram conferidas e peça ao usuário para abrir cada seção e executar a revisão novamente; não declare que todo o documento foi validado enquanto houver partes inacessíveis. Se não houver dados suficientes, faça uma pergunta objetiva ao usuário e prossiga depois da resposta."
         : "A extensão não lê os valores preenchidos da nota, documentos pessoais, senhas ou certificados. Não afirme que conferiu cálculos ou conteúdo que não foi disponibilizado. Se não houver alertas, diga que a revisão visual não encontrou validações visíveis, mas isso não garante correção fiscal.",
       "Não altere campos, não clique, não salve, não emita, não transmita, não autorize e não encerre o documento. Oriente o usuário sobre cada campo identificado e peça conferência manual quando necessário."
     ].join("\n");
@@ -2564,7 +2566,7 @@
         console.warn("Não foi possível abrir a base local para navegação", error);
       }
     }
-    lastRequestKind = (question || "").includes("Faça uma revisão orientativa do documento") ? "document-review" : /mensagem de possível erro|erro no Emissor Fiscal/i.test(question || "") ? "error-diagnosis" : isNavigationContinuation ? "navigation-guide" : "chat";
+    lastRequestKind = (question || "").includes("Faça uma revisão orientativa do documento") || (question || "").includes("CONFERÊNCIA COMPLETA dos campos visíveis") ? "document-review" : /mensagem de possível erro|erro no Emissor Fiscal/i.test(question || "") ? "error-diagnosis" : isNavigationContinuation ? "navigation-guide" : "chat";
     requestInProgress = true;
     const controller = new AbortController();
     activeRequestController = controller;
@@ -2593,7 +2595,7 @@
         : files.some(file => file.mediaType.startsWith("image/"))
           ? "\n\nO usuário anexou um print ou imagem. Analise o que está visível, leia mensagens de erro e oriente com cuidado. Não presuma dados que não aparecem na imagem."
           : "";
-    const isDocumentReview = (question || "").includes("Faça uma revisão orientativa do documento");
+    const isDocumentReview = (question || "").includes("Faça uma revisão orientativa do documento") || (question || "").includes("CONFERÊNCIA COMPLETA dos campos visíveis");
     const proposalProtocol = isDocumentReview
       ? "\n\nREVISÃO DE DOCUMENTO — FORMATO OBRIGATÓRIO: Para CADA erro ou campo que você identificar com base nos sinais fornecidos e no Manual, explique o problema e o que o usuário deve conferir. Quando houver base segura e suficiente para um valor específico, acrescente ao final um bloco isolado [[FUTURE_FIELD_PROPOSAL]][{\"field\":\"rótulo exato e visível do campo\",\"value\":\"valor sugerido\"}][[/FUTURE_FIELD_PROPOSAL]] com uma entrada por campo (máximo 8). Esse bloco é obrigatório sempre que houver ao menos uma sugestão de valor realmente fundamentada. Nunca invente valores fiscais nem use dados pessoais/sensíveis. Se não houver base para preencher com segurança, não invente: explique isso e ainda assim indique o campo e a ação manual de conferência. Não omita os erros identificados. A extensão mostrará cartões de revisão e botões para destacar cada item; o preenchimento continua sujeito à confirmação explícita. Nunca recomende emissão, transmissão, autorização ou encerramento automáticos."
       : "\n\nRECURSO OPCIONAL DE SUGESTÃO DE PREENCHIMENTO: Se, e somente se, você tiver base suficiente no Manual e na conversa para sugerir valores concretos para campos visíveis da tela atual, acrescente ao final um bloco isolado exatamente neste formato: [[FUTURE_FIELD_PROPOSAL]][{\"field\":\"rótulo exato do campo\",\"value\":\"valor sugerido\"}][[/FUTURE_FIELD_PROPOSAL]]. Use JSON válido, no máximo 8 itens, strings simples. O campo deve ser identificado pelo rótulo visível exato; não invente campos. Não inclua CPF, CNPJ, e-mail, telefone, senha, PIN, token ou dados de certificado. Se não houver certeza, não inclua bloco. Antes do bloco, explique a origem e a incerteza de cada sugestão. A extensão só apresentará botão para confirmação explícita; jamais sugira clicar em emitir, transmitir, autorizar ou encerrar.";
