@@ -138,6 +138,7 @@ test("Chrome real permite digitar, usar Shift+Enter, enviar e anexar print/XML",
     const closedGuide = await cdp.send("DOM.querySelector", { nodeId: shadowRootId, selector: ".guide-card" });
     assert.equal(closedGuide.nodeId || 0, 0, "Fechar deve remover o guia visual e liberar a tela");
 
+    await call(textarea, "function(){ this.focus(); return this.getRootNode().activeElement === this; }");
     await cdp.send("Input.insertText", { text: "Como localizo o campo de serviço?" });
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 8 });
     await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 8 });
