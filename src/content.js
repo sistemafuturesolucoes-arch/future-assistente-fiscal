@@ -48,7 +48,7 @@
     <div class="messages" aria-live="polite"><div class="msg bot">Olá! Sou o assistente da Future. Posso ajudar a entender a tela, localizar campos e interpretar mensagens de erro. Também posso destacar campos e botões para orientar você visualmente. Não vou emitir nem transmitir documentos por você.</div></div>
     <div class="status">O Manual será consultado conforme a tela atual.</div>
     <form class="composer"><div class="pending-files" aria-live="polite"></div><input class="hidden-file" type="file" accept="image/*,audio/*,application/xml,text/xml,.xml" multiple><button class="attach" type="button" title="Anexar print, áudio ou XML" aria-label="Anexar print, áudio ou XML">📎</button><button class="record" type="button" title="Gravar áudio" aria-label="Gravar áudio">🎙</button><textarea aria-label="Digite sua dúvida" placeholder="Digite sua dúvida ou cole um print..." maxlength="3000"></textarea><button class="stop" type="button" title="Parar a conversa atual" aria-label="Parar a conversa atual" disabled>■</button><button class="send" type="submit">Enviar</button></form>
-    <div class="notice">Evite enviar CPF/CNPJ, dados de notas, senhas ou PINs. Orientações fiscais devem ser confirmadas com a contabilidade.</div>
+    <div class="notice">Ao clicar em Revisar, campos visíveis não sensíveis podem ser enviados para análise. CPF/CNPJ, e-mail, telefone, chave de acesso e credenciais são ocultados; se o CNPJ for necessário, o assistente poderá solicitá-lo no chat. Nunca envie senhas ou PINs. Confirme orientações fiscais com a contabilidade.</div>
   `;
   shadow.append(launcher, panel);
 
