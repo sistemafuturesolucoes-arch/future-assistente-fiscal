@@ -400,7 +400,7 @@
     }
 
     // CSC e ID CSC pertencem aos parâmetros da NFC-e dentro das configurações da empresa.
-    if (/\b(serie|numeracao)\b/.test(q) && /\b(nf.?e|ct.?e|mdf.?e)\b/.test(q) && /\b(configurar|configure|alterar|altere|ajustar|ajuste|informar|informe|preencher|preencha|onde fica|como)\b/.test(q)) {
+    if (/\b(serie|numeracao)\b/.test(q) && /\b(nfc.?e|nfs.?e|nf.?e|ct.?e|mdf.?e)\b/.test(q) && /\b(configurar|configure|alterar|altere|ajustar|ajuste|informar|informe|preencher|preencha|onde fica|como)\b/.test(q)) {
       const model = /\bnfc.?e\b/.test(q) ? "NFC-e" : /\bnfs.?e\b/.test(q) ? "NFS-e" : /\bmdf.?e\b/.test(q) ? "MDF-e" : /\bct.?e\b/.test(q) ? "CT-e" : "NF-e";
       const path = "Configurações > Empresa > Notas Fiscais > " + model;
       return [
