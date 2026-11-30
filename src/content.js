@@ -990,8 +990,12 @@
     if (!el || !el.matches) return false;
     if (el.matches("input,select,textarea,button,a,[role=button],[role=combobox],[role=checkbox],[role=tab],[role=textbox],[role=radio],[role=switch],[role=menuitem],[role=treeitem],[data-menu-item]")) return true;
     if (el.hasAttribute("tabindex") && el.getAttribute("tabindex") !== "-1") return true;
-    if (el.hasAttribute("onclick") || el.hasAttribute("data-testid") || el.hasAttribute("data-cy")) return true;
-    try { return getComputedStyle(el).cursor === "pointer"; } catch { return false; }
+    if (el.hasAttribute("onclick") || el.hasAttribute("data-testid") || el.hasAttribute("data-cy") || el.hasAttribute("data-action")) return true;
+    try {
+      if (getComputedStyle(el).cursor !== "pointer") return false;
+      // cursor:pointer é herdado; não transforme cada span interno em um alvo separado.
+      return !el.parentElement || getComputedStyle(el.parentElement).cursor !== "pointer";
+    } catch { return false; }
   }
 
   function getElementNames(el) {
