@@ -81,6 +81,7 @@
       .filter(part => part && !/^(menu lateral|tela inicial|menu)$/i.test(part));
     const routeAliases = new Set(routeParts.map(normalize));
     const routeDuplicate = marker => {
+      if (!includeRoute) return false;
       const title = normalize(marker.title);
       const aliases = markerTargetNames(marker.title).map(normalize);
       return routeAliases.has(title)
@@ -93,7 +94,7 @@
         // O caminho precisa permanecer completo mesmo quando o Manual também
         // descreve o mesmo menu como marcador (ex.: "Menu Documentos").
         // O marcador duplicado é omitido abaixo, mas a etapa de navegação não.
-        plan.push({ ...makeLessonStep(bundleCache, lesson, label, "click", path, "Abra esta seção para seguir o procedimento documentado no Manual."), manualMarker: null, lessonTitle: lesson.title || "", lessonId: lesson.id || "" });
+        plan.push({ ...makeLessonStep(bundleCache, lesson, label, "click", path, "Abra esta seção para seguir o procedimento documentado no Manual."), lessonTitle: lesson.title || "", lessonId: lesson.id || "" });
       }
     }
     for (const marker of markers) {
@@ -174,6 +175,11 @@
     if (/(nf.?e|nota.?eletronica)/.test(q) && /nf.?e/.test(title + " " + path)) score += 75;
     if (/(nfc.?e|cupom|consumidor)/.test(q) && /nfc.?e|consumidor/.test(title + " " + path)) score += 75;
     if (/(nfs.?e|nota.?de.?servico)/.test(q) && /nfs.?e|servico/.test(title + " " + path)) score += 75;
+    const fiscalEmissionIntent = /\b(emitir|emita|gerar|gere|transmitir|transmita)\b/.test(q);
+    if (fiscalEmissionIntent && /\b(nfs.?e|nota.?fiscal.?de.?servico)\b/.test(q)) {
+      if (/emiss|gerenciar notas fiscais|nfse/.test(title)) score += 180;
+      if (/cadastrar servico/.test(title)) score -= 150;
+    }
     const cteOsQuery = /ct.?e.?os/.test(q);
     const cteOsLesson = /ct.?e.?os/.test(title + " " + path);
     if (cteOsQuery && cteOsLesson) score += 150;
@@ -393,6 +399,18 @@
     }
 
     // CSC e ID CSC pertencem aos parâmetros da NFC-e dentro das configurações da empresa.
+    if (/\b(serie|numeracao)\b/.test(q) && /\b(nfe|nfce|nfse|cte|mdfe)\b/.test(q) && /\b(configurar|configure|alterar|altere|ajustar|ajuste|informar|informe|preencher|preencha|onde fica|como)\b/.test(q)) {
+      const model = /\bnfce\b/.test(q) ? "NFC-e" : /\bnfse\b/.test(q) ? "NFS-e" : /\bmdfe\b/.test(q) ? "MDF-e" : /\bcte\b/.test(q) ? "CT-e" : "NF-e";
+      const path = "Configurações > Empresa > Notas Fiscais > " + model;
+      return [
+        makeStep(bundleCache, "Configurações", "click", path, "Abra Configurações no menu lateral."),
+        makeStep(bundleCache, "Empresa", "click", path, "Entre nas configurações da empresa."),
+        makeStep(bundleCache, "Notas Fiscais", "click", path, "Abra a aba Notas Fiscais."),
+        makeStep(bundleCache, model, "click", path, "Abra a configuração do modelo " + model + "."),
+        { ...makeStep(bundleCache, "Série " + model, "field", path, "Confira a série e a numeração sequencial do documento " + model + ". A série deve seguir a configuração fiscal da empresa e a orientação da contabilidade."), targetNames: ["Série " + model, "Série", "Série / Última " + model, "Última " + model] }
+      ];
+    }
+
     if (/\bcsc\b/.test(q)) {
       const path = "Configurações > Empresa > Notas Fiscais > NFC-e";
       return [
@@ -436,7 +454,8 @@
         };
         const plan = [
           step("Cadastros", "click", "Abra Cadastros no menu lateral."),
-          step("Veículos", "click", "No submenu Cadastros, abra Veículos para acessar a listagem.")
+          step("Cadastro", "click", "No submenu de Cadastros, abra a opção Cadastro para acessar os registros."),
+          step("Veículos", "click", "Na área Cadastro, abra Veículos para acessar a listagem.")
         ];
         if (createRequest) {
           plan.push(step("Novo Veículo", "click", "Na listagem, clique em Novo Veículo para abrir um cadastro em branco.", ["Novo", "Adicionar Veículo", "Cadastrar Veículo"]));
