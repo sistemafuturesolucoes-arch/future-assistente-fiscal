@@ -147,8 +147,8 @@ test("Chrome real permite digitar, usar Shift+Enter, enviar e anexar print/XML",
     await cdp.send("Input.insertText", { text: "Pode detalhar?" });
     const multiline = await call(textarea, "function(){ return this.value; }");
     assert.match(multiline.result.value, /\nPode detalhar\?/);
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    const enterResult = await call(textarea, "function(){ const event = new KeyboardEvent('keydown', { key:'Enter', code:'Enter', bubbles:true, cancelable:true }); this.dispatchEvent(event); return { prevented:event.defaultPrevented, value:this.value }; }");
+    assert.equal(enterResult.result.value.prevented, true, "Enter deve ser interceptado pelo compositor");
     for (let i = 0; i < 40 && aiRequests === 0; i++) await new Promise(resolve => setTimeout(resolve, 100));
     assert.equal(aiRequests, 1, "Enter deve enviar a mensagem uma única vez");
     assert.match(JSON.stringify(lastPayload?.messages || []), /Como localizo o campo de serviço/);
