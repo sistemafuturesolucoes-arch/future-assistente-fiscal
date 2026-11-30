@@ -386,6 +386,16 @@
       }
     }
 
+    // Quando o usuário cita o título de uma aula, priorize exatamente aquela aula
+    // antes das rotas genéricas de edição/criação por palavra-chave do próprio título.
+    const explicitlyNamedLesson = bundleCache.lessons.find(lesson => {
+      const title = normalize(lesson.title);
+      return title.length >= 8 && q.includes(title);
+    });
+    if (explicitlyNamedLesson) {
+      return getLessonMarkerRoute(explicitlyNamedLesson, explicitlyNamedLesson.path || explicitlyNamedLesson.title);
+    }
+
     // Certificado A1: o arquivo .pfx é enviado pela opção da aba Certificado Digital.
     // A extensão não lê, armazena ou preenche a senha do certificado.
     if (/\b(certificado|pfx)\b/.test(q) && /\b(carregar|carregue|enviar|envie|anexar|anexe|instalar|instale|renovar|renove|atualizar|atualize|novo|arquivo)\b/.test(q)) {
@@ -506,16 +516,6 @@
         );
         return plan;
       }
-    }
-
-    // Quando o usuário cita o título de uma aula, priorize exatamente aquela aula
-    // antes das rotas genéricas de edição/criação por palavra-chave do próprio título.
-    const explicitlyNamedLesson = bundleCache.lessons.find(lesson => {
-      const title = normalize(lesson.title);
-      return title.length >= 8 && q.includes(title);
-    });
-    if (explicitlyNamedLesson) {
-      return getLessonMarkerRoute(explicitlyNamedLesson, explicitlyNamedLesson.path || explicitlyNamedLesson.title);
     }
 
     if (editRequest || deleteRequest) {
