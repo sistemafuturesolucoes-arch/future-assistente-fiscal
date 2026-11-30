@@ -1346,7 +1346,9 @@
       : step.kind === "final_action"
         ? "Confira os dados. Quando estiver pronto, clique você mesmo neste botão; a extensão não executa a ação."
         : "Clique no item destacado para continuar. Você está no controle: nada será preenchido ou enviado automaticamente.";
-    guideState.card.hidden = !manualTourActive;
+    // Etapas de período precisam manter o cartão visível para oferecer
+    // confirmação manual após o usuário escolher as duas datas no calendário.
+    guideState.card.hidden = !manualTourActive && !step.waitForDateRange;
     guideState.marker.hidden = false;
     const markerLeft = Math.min(Math.max(8, rect.right - 17), window.innerWidth - 42);
     const markerTop = Math.max(8, Math.min(window.innerHeight - 42, rect.top - 17));
