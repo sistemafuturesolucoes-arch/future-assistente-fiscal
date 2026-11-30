@@ -986,6 +986,14 @@
     return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   }
 
+  function isPotentialInteractiveNode(el) {
+    if (!el || !el.matches) return false;
+    if (el.matches("input,select,textarea,button,a,[role=button],[role=combobox],[role=checkbox],[role=tab],[role=textbox],[role=radio],[role=switch],[role=menuitem],[role=treeitem],[data-menu-item]")) return true;
+    if (el.hasAttribute("tabindex") && el.getAttribute("tabindex") !== "-1") return true;
+    if (el.hasAttribute("onclick") || el.hasAttribute("data-testid") || el.hasAttribute("data-cy")) return true;
+    try { return getComputedStyle(el).cursor === "pointer"; } catch { return false; }
+  }
+
   function getElementNames(el) {
     const names = [];
     const add = value => {
@@ -1024,7 +1032,7 @@
       const explicit = [...document.querySelectorAll("label[for]")].find(label => label.htmlFor === id);
       if (explicit) add(explicit.innerText || explicit.textContent);
     }
-    if (el.matches("button,[role=button],[role=tab],[role=menuitem],[role=treeitem],[data-menu-item],a")) add(el.innerText || el.textContent);
+    if (isPotentialInteractiveNode(el)) add(el.innerText || el.textContent);
     add(el.getAttribute("name"));
     return names;
   }
@@ -1033,7 +1041,7 @@
     return getElementNames(el)[0] || el.getAttribute("name") || el.id || "";
   }
 
-  const GUIDE_NODE_SELECTOR = "input,select,textarea,button,a,[role=button],[role=combobox],[role=checkbox],[role=tab],[role=textbox],[role=radio],[role=switch],[role=menuitem],[role=treeitem],[data-menu-item],nav [tabindex],[role=menu] [tabindex]";
+  const GUIDE_NODE_SELECTOR = "input,select,textarea,button,a,[role=button],[role=combobox],[role=checkbox],[role=tab],[role=textbox],[role=radio],[role=switch],[role=menuitem],[role=treeitem],[data-menu-item],[tabindex]:not([tabindex='-1']),[data-testid],[data-cy],div,span,li";
 
   function isGuideNodeVisible(el) {
     if (!el || host.contains(el)) return false;
@@ -1043,20 +1051,64 @@
       s.opacity !== "0" && !el.disabled && el.getAttribute("aria-disabled") !== "true" && el.getAttribute("aria-hidden") !== "true";
   }
 
+  function getGuideCandidates() {
+    return [...document.querySelectorAll(GUIDE_NODE_SELECTOR)]
+      .filter(el => isGuideNodeVisible(el) && isPotentialInteractiveNode(el));
+  }
+
   function findElementByName(name) {
     const wanted = normalize(name);
     if (!wanted) return null;
-    const nodes = [...document.querySelectorAll(GUIDE_NODE_SELECTOR)].filter(isGuideNodeVisible);
+    const nodes = getGuideCandidates();
     const exact = nodes.filter(el => getElementNames(el).some(label => normalize(label) === wanted));
     return exact.length === 1 ? exact[0] : null;
+  }
+
+  function findElementByMarkerGeometry(step, visibleNodes) {
+    const marker = step?.manualMarker;
+    if (!marker || ![marker.x, marker.y, marker.w, marker.h].every(Number.isFinite)) return null;
+    if (marker.x < 0 || marker.y < 0 || marker.w <= 0 || marker.h <= 0 ||
+        marker.x + marker.w > 100.5 || marker.y + marker.h > 100.5) return null;
+
+    // Coordenadas do Manual são percentuais da captura. Use-as somente como
+    // fallback conservador, quando um único controle ocupa a região indicada.
+    const target = {
+      left: window.innerWidth * marker.x / 100,
+      top: window.innerHeight * marker.y / 100,
+      right: window.innerWidth * (marker.x + marker.w) / 100,
+      bottom: window.innerHeight * (marker.y + marker.h) / 100
+    };
+    const area = Math.max(1, (target.right - target.left) * (target.bottom - target.top));
+    const scored = [];
+    for (const el of visibleNodes) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 8 || rect.height < 8) continue;
+      const left = Math.max(target.left, rect.left), top = Math.max(target.top, rect.top);
+      const right = Math.min(target.right, rect.right), bottom = Math.min(target.bottom, rect.bottom);
+      const overlap = Math.max(0, right - left) * Math.max(0, bottom - top);
+      const candidateArea = Math.max(1, rect.width * rect.height);
+      const coverage = overlap / Math.min(area, candidateArea);
+      if (coverage < 0.62) continue;
+      const centerDistance = Math.hypot(
+        (rect.left + rect.width / 2) - (target.left + target.right) / 2,
+        (rect.top + rect.height / 2) - (target.top + target.bottom) / 2
+      );
+      const scale = Math.max(24, Math.hypot(target.right - target.left, target.bottom - target.top));
+      scored.push({ el, score: coverage - Math.min(0.35, centerDistance / scale * 0.08) });
+    }
+    scored.sort((a, b) => b.score - a.score);
+    if (!scored.length || scored[0].score < 0.58) return null;
+    if (scored[1] && scored[0].score - scored[1].score < 0.12) return null;
+    return scored[0].el;
   }
 
   function findElementForPlanStep(step) {
     if (!step) return null;
     const names = [step.label, ...(Array.isArray(step.targetNames) ? step.targetNames : [])].filter(Boolean);
-    const visibleNodes = [...document.querySelectorAll(GUIDE_NODE_SELECTOR)].filter(isGuideNodeVisible);
+    const visibleNodes = getGuideCandidates();
     for (const name of names) {
       const wanted = normalize(name);
+      if (!wanted) continue;
       const exact = visibleNodes.filter(el => getElementNames(el).some(label => normalize(label) === wanted));
       if (exact.length === 1) return exact[0];
       if (exact.length > 1 && step.kind === "field") {
@@ -1064,23 +1116,36 @@
         if (fieldCandidates.length === 1) return fieldCandidates[0];
       }
       if (exact.length > 1) {
-        // Quando o mesmo nome aparece em um cartão e no submenu, prefira o item
-        // da navegação lateral indicado pelo caminho do Manual.
         const navCandidates = exact.filter(el => el.closest("aside,[role=navigation],nav,[class*=sidebar],[class*=menu]"));
         if (navCandidates.length === 1) return navCandidates[0];
       }
     }
-    // O Manual chama este alvo de "Botão Opções da Linha", mas alguns layouts
-    // exibem apenas "Opções". Só aceita o botão dentro de uma linha da tabela
-    // quando houver um único candidato visível, nunca o botão geral da listagem.
+
+    // Alguns componentes React colocam o texto em um span/div e o clique
+    // no ancestral. Subimos poucos níveis e só aceitamos ancestrais interativos.
+    for (const name of names) {
+      const wanted = normalize(name);
+      if (!wanted) continue;
+      const textNodes = [...document.querySelectorAll("div,span,li,label,p")].filter(el =>
+        isGuideNodeVisible(el) && normalize(el.innerText || el.textContent) === wanted
+      );
+      const ancestors = [...new Set(textNodes.flatMap(node => {
+        const found = [];
+        let current = node;
+        for (let depth = 0; current && depth < 5; depth++, current = current.parentElement) {
+          if (isPotentialInteractiveNode(current) && isGuideNodeVisible(current)) found.push(current);
+        }
+        return found;
+      }))];
+      if (ancestors.length === 1) return ancestors[0];
+    }
+
     if (normalize(step.label) === normalize("Botão Opções da Linha")) {
       const candidates = visibleNodes
         .filter(el => el.closest("tr,[role=row]"))
         .filter(el => getElementNames(el).some(name =>
           /\b(opcoes|opcoes da linha|acoes|mais opcoes|mais acoes|menu de acoes|more options|actions)\b/.test(normalize(name))
         ));
-      // Ícones sem texto também são aceitos apenas quando a linha oferece
-      // um único controle com semântica explícita de menu/mais ações.
       const iconCandidates = visibleNodes
         .filter(el => el.closest("tr,[role=row]"))
         .filter(el => /^(more-horizontal|ellipsis|ellipsis-vertical|more-vert|more_horiz)$/i.test(
@@ -1089,7 +1154,8 @@
       const unique = [...new Set([...candidates, ...iconCandidates])];
       if (unique.length === 1) return unique[0];
     }
-    return null;
+
+    return findElementByMarkerGeometry(step, visibleNodes);
   }
 
   function findGuideSteps(answer) {
@@ -1215,7 +1281,7 @@
   function showGuideStep(index) {
     if (!guideState) return;
     const step = guideState.steps[index];
-    if (step?.element && !step.element.isConnected) step.element = findElementForPlanStep({ label: step.title, targetNames: step.targetNames || [] });
+    if (step && (!step.element || !step.element.isConnected || !isGuideNodeVisible(step.element))) step.element = findElementForPlanStep(step);
     guideState.index = index;
     guideState.pendingIndex = null;
     guideState.fieldChanged = false;
@@ -1385,6 +1451,7 @@
       missingTarget: !element,
       optional: Boolean(next.optional),
       targetNames: next.targetNames || [],
+      manualMarker: next.manualMarker || null,
       lessonTitle: next.lessonTitle || "",
       moduleTitle: next.moduleTitle || "",
       lessonIndex: next.lessonIndex,
@@ -1606,7 +1673,7 @@
         const current = guideState.steps[guideState.index];
         if (current?.kind === "info") return;
         if (current && (!current.element || !current.element.isConnected || !isGuideNodeVisible(current.element))) {
-          const replacement = findElementForPlanStep({ label: current.title, targetNames: current.targetNames || [] });
+          const replacement = findElementForPlanStep(current);
           if (replacement) {
             current.element = replacement;
             showGuideStep(guideState.index);
@@ -1696,7 +1763,7 @@
     card.querySelector(".guide-retry").addEventListener("click", () => {
       if (!guideState) return;
       const current = guideState.steps[guideState.index];
-      const replacement = current?.title ? findElementForPlanStep({ label: current.title, targetNames: current.targetNames || [] }) : null;
+      const replacement = current?.title ? findElementForPlanStep(current) : null;
       if (replacement) {
         current.element = replacement;
         showGuideStep(guideState.index);
