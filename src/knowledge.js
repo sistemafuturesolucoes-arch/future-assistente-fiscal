@@ -274,12 +274,14 @@
   }
 
   function makeLessonStep(bundle, lesson, label, kind, path, extraDescription = "") {
-    const target = normalize(label);
+    const targets = new Set([normalize(label), ...markerTargetNames(label).map(normalize)]);
     const hotspots = [
       ...(Array.isArray(lesson?.hotspots) ? lesson.hotspots : []),
       ...(Array.isArray(lesson?.screenshots) ? lesson.screenshots.flatMap(shot => shot?.hotspots || []) : [])
     ];
-    const hotspot = hotspots.find(item => normalize(item?.title) === target);
+    const hotspot = hotspots.find(item =>
+      markerTargetNames(item?.title).some(name => targets.has(normalize(name)))
+    );
     const description = extraDescription || hotspot?.description || ("Localize " + label + " na tela atual, conforme a aula " + (lesson?.title || "do Manual") + ".");
     const manualMarker = hotspot ? {
       id: hotspot.id || "",
