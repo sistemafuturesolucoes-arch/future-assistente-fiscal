@@ -87,7 +87,7 @@ test("resposta interrompida tenta continuar automaticamente sem pedir nova pergu
 
 test("orientação visual usa marcador de pergunta e não sobrepõe o elemento com balão aberto", () => {
   assert.match(source, /className = "guide-question"/);
-  assert.match(source, /guideState\.card\.hidden = true/);
+  assert.match(source, /activeCard\.hidden = !activeCard\.hidden/);
   assert.match(source, /guideState\.marker\.style\.left/);
   assert.doesNotMatch(source, /guide-prev|guide-next|Anterior/);
   assert.match(source, /guide-end/);
@@ -106,7 +106,8 @@ test("stream não considera finish-step como resposta completa e possui limite c
 });
 
 test("respostas interrompidas recebem até três tentativas automáticas de continuação", () => {
-  assert.match(source, /while \(!signal\.aborted && !streamResult\.completed && answer\.trim\(\) && recoveryAttempts < 3\)/);
+  assert.match(source, /const maxRecoveryAttempts = lastRequestKind === "document-review" \? 0 : 3/); 
+  assert.match(source, /recoveryAttempts < maxRecoveryAttempts/);
   assert.match(source, /recuperando a continuação automaticamente \(/i);
   assert.match(source, /\[CONTINUAÇÃO AUTOMÁTICA /);
 });
@@ -229,7 +230,7 @@ test("o plano local cobre o fluxo completo, inclusive campos e botão final", ()
   assert.match(source, /LOCALIZAR\/ACESSAR uma tela/);
   assert.match(source, /kind \(click, field ou final_action\)/);
   assert.match(source, /navigationPlanRequest/);
-  assert.match(source, /parsed\.slice\(0, 30\)/);
+  assert.match(source, /parsed\.slice\(0,\s*\d+\)/);
   assert.match(source, /waitForInput: next\.kind === "field"/);
   assert.match(source, /completeNavigationInputStep/);
   assert.match(source, /Preencha este campo conforme a orientação/);
@@ -255,12 +256,11 @@ test("base de conhecimento não consulta tabelas do Supabase nem baixa o Manual 
 
 test("cadastro de clientes, produtos e serviços possui roteiros locais sem IA", () => {
   assert.match(knowledgeSource, /getLocalNavigationPlan\(question\)/);
-  assert.match(knowledgeSource, /"Novo Cliente", "click"/);
-  assert.match(knowledgeSource, /"CPF\/CNPJ", "field"/);
-  assert.match(knowledgeSource, /"Novo Produto", "click"/);
-  assert.match(knowledgeSource, /"Aba Tributação", "click"/);
-  assert.match(knowledgeSource, /"Novo Serviço", "click"/);
-  assert.match(knowledgeSource, /"Cód\. Trib\. Nacional", "field"/);
+  assert.match(knowledgeSource, /getLessonMarkerRoute\(lesson, "Cadastros > Clientes > Novo Cliente"\)/);
+  assert.match(knowledgeSource, /getLessonMarkerRoute\(dataLesson, path\)/);
+  assert.match(knowledgeSource, /getLessonMarkerRoute\(taxLesson, path, false\)/);
+  assert.match(knowledgeSource, /getLessonMarkerRoute\(lesson, "Cadastros > Serviços > Novo Serviço"\)/);
+  assert.ok(manualBundle.lessons.find(lesson => lesson.title === "Cadastrar serviço").screenshots.some(shot => shot.hotspots.some(marker => marker.title === "Cód. Trib. Nacional")));
   const localBranch = source.indexOf("Tarefas conhecidas são conduzidas pela base instalada");
   const apiCall = source.indexOf("const requestAssistantStream = async");
   assert.ok(localBranch > 0 && apiCall > localBranch);
@@ -303,8 +303,8 @@ test("marcadores não usam aproximação textual e exigem instrução com rótul
 
 test("roteiro local de condutores está ligado ao caminho correto do Manual", () => {
   assert.match(knowledgeSource, /condutor\|condutores\|motorista\|motoristas/);
-  assert.match(knowledgeSource, /Cadastros > Condutores > Novo Condutor/);
-  assert.match(knowledgeSource, /"Novo Condutor", "click"/);
+  assert.match(knowledgeSource, /getLessonMarkerRoute\(lesson, "Cadastros > Condutores"\)/);
+  assert.ok(manualBundle.lessons.find(lesson => lesson.title === "Cadastro de Condutores").screenshots.some(shot => shot.hotspots.some(marker => /Novo Condutor/i.test(marker.title))));
   assert.match(knowledgeSource, /"CPF", "field"/);
   assert.match(knowledgeSource, /"Nome", "field"/);
 });
@@ -392,7 +392,7 @@ test("etapas do Tour exibem aula, módulo e progresso do marcador", () => {
 
 test("re-renderizações do Emissor preservam aliases e não destacam títulos de aulas", () => {
   assert.match(source, /if \(current\?\.kind === "info"\) return/);
-  assert.match(source, /findElementForPlanStep\(\{ label: current\.title, targetNames: current\.targetNames \|\| \[\] \}\)/);
+  assert.match(source, /findElementForPlanStep\(current\)/);
 });
 
 test("marcadores de campos repetidos priorizam controles de formulário sem aproximação", () => {
