@@ -151,7 +151,7 @@ test("Chrome real permite digitar, usar Shift+Enter, enviar e anexar print/XML",
     assert.equal(enterResult.result.value.prevented, true, "Enter deve ser interceptado pelo compositor");
     for (let i = 0; i < 40 && aiRequests === 0; i++) await new Promise(resolve => setTimeout(resolve, 100));
     assert.equal(aiRequests, 1, "Enter deve enviar a mensagem uma única vez");
-    assert.match(JSON.stringify(lastPayload?.messages || []), /Como localizo o campo de serviço/);
+    assert.match(JSON.stringify(lastPayload?.messages || []), /Qual é a capital da França/);
     assert.match(JSON.stringify(lastPayload?.messages || []), /Pode detalhar/);
 
     const stopButton = await query(".stop");
