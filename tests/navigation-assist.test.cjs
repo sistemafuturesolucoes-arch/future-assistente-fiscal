@@ -400,3 +400,41 @@ test("marcadores de campos repetidos priorizam controles de formulário sem apro
   assert.match(source, /el\.matches\("input,select,textarea,\[role=textbox\],\[role=combobox\],\[role=checkbox\],\[role=switch\]"\)/);
   assert.match(source, /if \(fieldCandidates\.length === 1\) return fieldCandidates\[0\]/);
 });
+
+
+test("resolver global preserva os marcadores e usa DOM semântico, controles React e geometria segura", () => {
+  assert.match(source, /function isPotentialInteractiveNode/);
+  assert.match(source, /function getGuideCandidates/);
+  assert.match(source, /function findElementByMarkerGeometry/);
+  assert.match(source, /return findElementByMarkerGeometry\(step, visibleNodes\)/);
+  assert.match(source, /manualMarker: next\.manualMarker \|\| null/);
+  assert.match(source, /findElementForPlanStep\(step\)/);
+  assert.match(source, /findElementForPlanStep\(current\)/);
+  assert.match(source, /\[tabindex\]:not\(\[tabindex='-1'\]\)/);
+  assert.match(source, /\[data-action\]/);
+});
+
+test("auditoria integral confirma integridade dos 373 marcadores únicos do Manual", () => {
+  const markers = manualBundle.lessons.flatMap(lesson => [
+    ...(lesson.hotspots || []),
+    ...(lesson.screenshots || []).flatMap(shot => shot.hotspots || [])
+  ]);
+  const ids = new Map();
+  for (const marker of markers) {
+    assert.ok(marker.id, "todo marcador precisa de ID");
+    assert.ok(String(marker.title || "").trim(), "todo marcador precisa de título: " + marker.id);
+    assert.ok([marker.x, marker.y, marker.w, marker.h].every(Number.isFinite), "coordenadas ausentes: " + marker.id);
+    assert.ok(marker.x >= 0 && marker.y >= 0 && marker.w > 0 && marker.h > 0, "coordenadas inválidas: " + marker.id);
+    assert.ok(marker.x + marker.w <= 100.5 && marker.y + marker.h <= 100.5, "marcador fora da captura: " + marker.id);
+    if (!ids.has(marker.id)) ids.set(marker.id, []);
+    ids.get(marker.id).push(marker);
+  }
+  assert.equal(manualBundle.modules.length, 5);
+  assert.equal(manualBundle.lessons.length, 26);
+  assert.equal(markers.length, 514);
+  assert.equal(ids.size, 373);
+  for (const [id, copies] of ids) {
+    assert.equal(new Set(copies.map(marker => JSON.stringify(marker))).size, 1,
+      "duplicatas do marcador devem ser idênticas: " + id);
+  }
+});
