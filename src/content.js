@@ -830,7 +830,7 @@
       String(document.body?.innerText || "").slice(0, 7000),
       ...[...document.querySelectorAll("h1,h2,h3,[role=heading],label,[role=tab]")].filter(isVisibleOnPage).slice(0, 120).map(el => el.innerText || "")
     ].join(" ").toLowerCase();
-    return /\\b(ciot|ct-e|cte|ct\\s*e|mdf-e|mdfe|manifesto de documentos fiscais|conhecimento de transporte|nota de transporte|transporte de cargas|transportador|rntrc|ve[ií]culo|placa do ve[ií]culo|motorista|tomador do servi[cç]o de transporte)\\b/i.test(evidence);
+    return /\b(ciot|ct-e|cte|ct\s*e|mdf-e|mdfe|manifesto de documentos fiscais|conhecimento de transporte|nota de transporte|transporte de cargas|transportador|rntrc|ve[ií]culo|placa do ve[ií]culo|motorista|tomador do servi[cç]o de transporte)\b/i.test(evidence);
   }
 
   function collectTransportReviewSnapshot() {
@@ -846,14 +846,14 @@
       const names = getElementNames(control).filter(Boolean);
       const label = names[0] || control.getAttribute("name") || control.id || "Campo sem rótulo";
       const normalizedLabel = normalize(label);
-      const isCnpj = /\\bcnpj\\b|cadastro nacional da pessoa juridica/.test(normalizedLabel);
-      const isCpf = /\\bcpf\\b|cadastro de pessoa fisica/.test(normalizedLabel);
+      const isCnpj = /\bcnpj\b|cadastro nacional da pessoa juridica/.test(normalizedLabel);
+      const isCpf = /\bcpf\b|cadastro de pessoa fisica/.test(normalizedLabel);
       let value = "";
       if (control.matches("select")) {
         value = control.selectedOptions ? [...control.selectedOptions].map(option => option.textContent.trim()).filter(Boolean).join(", ") : control.value;
       } else if (control.matches('input[type="checkbox"],input[type="radio"],[role=checkbox],[role=radio],[role=switch]')) {
         value = control.getAttribute("aria-checked") || control.getAttribute("aria-pressed") || (control.checked ? "true" : "false");
-        const visibleText = String(control.innerText || "").replace(/\\s+/g, " ").trim();
+        const visibleText = String(control.innerText || "").replace(/\s+/g, " ").trim();
         if (visibleText && visibleText.length < 100) value += " (" + visibleText + ")";
       } else {
         value = String(control.value ?? control.getAttribute("aria-valuetext") ?? "").trim();
@@ -866,8 +866,8 @@
       if (sensitive) value = filled ? "[valor ocultado por privacidade]" : "[vazio/não informado]";
       else {
         value = redactSensitiveText(value)
-          .replace(/\\b\\d{44}\\b/g, "[chave de acesso ocultada]")
-          .replace(/\\b(?:\\+?55\\s*)?(?:\\(?\\d{2}\\)?\\s*)?9?\\d{4}[-\\s]?\\d{4}\\b/g, "[telefone ocultado]")
+          .replace(/\b\d{44}\b/g, "[chave de acesso ocultada]")
+          .replace(/\b(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?9?\d{4}[-\s]?\d{4}\b/g, "[telefone ocultado]")
           .slice(0, 180);
       }
       const flags = [
@@ -884,7 +884,7 @@
       "Situação do CPF: " + cpfState,
       "Campos e valores visíveis:",
       ...(entries.length ? entries : ["- Nenhum campo de formulário legível foi encontrado."])
-    ].join("\\n").slice(0, 14000);
+    ].join("\n").slice(0, 14000);
   }
 
   async function reviewDocument() {
