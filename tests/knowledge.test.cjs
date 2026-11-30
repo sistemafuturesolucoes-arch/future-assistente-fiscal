@@ -595,7 +595,7 @@ test("todas as 26 aulas podem ser percorridas pela rota local com os marcadores 
     };
     (lesson.hotspots || []).forEach(add);
     (lesson.screenshots || []).forEach(shot => (shot.hotspots || []).forEach(add));
-    const actual = plan.filter(step => step.manualMarker?.id).map(step => step.manualMarker.id);
+    const actual = Array.from(plan.filter(step => step.manualMarker?.id), step => step.manualMarker.id);
     assert.deepEqual(actual, expected, "marcadores ausentes, extras ou fora de ordem: " + lesson.title);
   }
 });
