@@ -229,3 +229,76 @@ test("Chrome real permite digitar, usar Shift+Enter, enviar e anexar print/XML",
     fs.rmSync(profilePath, { recursive: true, force: true });
   }
 });
+
+
+test("Tour local destaca controle React sem rótulo usando a geometria do marcador do Manual", async () => {
+  const extensionPath = path.resolve(__dirname, "..");
+  const profilePath = fs.mkdtempSync(path.join(os.tmpdir(), "future-assistente-geometry-"));
+  let context;
+  try {
+    context = await chromium.launchPersistentContext(profilePath, {
+      channel: "chromium",
+      headless: true,
+      args: [
+        "--headless=new",
+        "--no-sandbox",
+        "--disable-dev-shm-usage",
+        "--disable-extensions-except=" + extensionPath,
+        "--load-extension=" + extensionPath,
+      ],
+      viewport: { width: 1280, height: 720 }
+    });
+    const page = context.pages()[0] || await context.newPage();
+    await page.route("https://sistema.emissorfiscalonline.com.br/**", route =>
+      route.fulfill({
+        status: 200,
+        contentType: "text/html",
+        body: "<!doctype html><html><head><title>Emissor geometry test</title></head><body>" +
+          "<div id='custom-control' tabindex='0' style='position:fixed;left:37.2vw;top:48vh;width:25.6vw;height:5.6vh;cursor:pointer'></div>" +
+          "</body></html>"
+      })
+    );
+    await page.goto("https://sistema.emissorfiscalonline.com.br/app/dashboard");
+    await page.waitForFunction(() => Boolean(document.getElementById("future-assistente-host")));
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("DOM.enable");
+    const tree = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+    const findHost = node => {
+      if (node.attributes?.includes("id") && node.attributes[node.attributes.indexOf("id") + 1] === "future-assistente-host") return node;
+      for (const child of [...(node.children || []), ...(node.shadowRoots || [])]) {
+        const found = findHost(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    const host = findHost(tree.root);
+    assert.ok(host?.shadowRoots?.length, "Shadow DOM da extensão deve estar ativo");
+    const rootId = host.shadowRoots[0].nodeId;
+    const query = async selector => {
+      const result = await cdp.send("DOM.querySelector", { nodeId: rootId, selector });
+      assert.ok(result.nodeId, "controle da extensão não encontrado: " + selector);
+      return result.nodeId;
+    };
+    const call = async (nodeId, declaration) => {
+      const resolved = await cdp.send("DOM.resolveNode", { nodeId });
+      return cdp.send("Runtime.callFunctionOn", {
+        objectId: resolved.object.objectId,
+        functionDeclaration: declaration,
+        returnByValue: true
+      });
+    };
+    await call(await query(".launcher"), "function(){ this.click(); return true; }");
+    await call(await query(".tour-button"), "function(){ this.click(); return true; }");
+    await page.waitForTimeout(250);
+    await call(await query(".guide-manual-next"), "function(){ this.click(); return true; }");
+    await page.waitForTimeout(250);
+    const spotlight = await query(".spotlight");
+    const result = await call(spotlight, "function(){ return { hidden:this.hidden, left:this.style.left, top:this.style.top, width:this.style.width, height:this.style.height }; }");
+    assert.equal(result.result.value.hidden, false, "o marcador sem texto deve ser localizado pela região visual");
+    assert.ok(Math.abs(parseFloat(result.result.value.left) - 470) < 12, "o destaque deve ficar sobre a região X do marcador");
+    assert.ok(Math.abs(parseFloat(result.result.value.top) - 341) < 12, "o destaque deve ficar sobre a região Y do marcador");
+  } finally {
+    await context?.close();
+    fs.rmSync(profilePath, { recursive: true, force: true });
+  }
+});
