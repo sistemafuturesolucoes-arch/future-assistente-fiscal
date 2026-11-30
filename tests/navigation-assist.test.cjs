@@ -34,6 +34,21 @@ test("navegação avança após o clique real e não deixa o marcador antigo pre
   assert.match(source, /ainda não estiver renderizado/i);
 });
 
+test("seletor de Período da exportação XML permite abrir e escolher datas sem travar o roteiro", () => {
+  assert.match(source, /waitForDateRange: \/periodo\//);
+  assert.match(source, /current\.waitForDateRange\) return/);
+  assert.match(source, /insideDatePicker = current\.waitForDateRange/);
+  assert.match(source, /data-radix-popper-content-wrapper/);
+  assert.match(source, /guideState\.card\.hidden = !manualTourActive && !step\.waitForDateRange/);
+  assert.match(source, /Confirmar período →/);
+  assert.match(source, /escolha a data inicial e a data final no calendário/);
+  const lesson = manualBundle.lessons.find(item => item.title === "Exportar XML");
+  assert.ok(lesson, "a aula Exportar XML precisa existir no Manual");
+  const period = lesson.screenshots.flatMap(shot => shot.hotspots || []).find(marker => marker.id === "ponto-lq6nwg");
+  assert.ok(period, "o marcador Período deve estar ligado ao seletor de datas");
+  assert.equal(period.title, "Período");
+});
+
 test("respostas da IA renderizam links Markdown sem inserir HTML arbitrário", () => {
   assert.match(source, /function renderSafeMarkdown/);
   assert.match(source, /document\.createElement\("a"\)/);
