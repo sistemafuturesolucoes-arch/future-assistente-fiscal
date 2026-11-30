@@ -192,6 +192,7 @@ test("revisão de transporte confere valores visíveis, preserva privacidade e s
   assert.match(source, /outras abas ou etapas do formulário não visíveis/);
   assert.match(source, /input\[type="checkbox"\],input\[type="radio"\]/);
   assert.match(source, /transportReview \? null : await readSavedDocumentReview/);
+  assert.match(source, /campos visíveis não sensíveis podem ser enviados para análise/);
   assert.match(source, /if \(!issues.length && !transportReview\)/);
   assert.match(source, /includes\("CONFERÊNCIA COMPLETA dos campos visíveis"\)/);
 });
