@@ -779,7 +779,8 @@
     for (const node of fiscalReturnNodes) if (!errorNodes.includes(node)) errorNodes.push(node);
     for (const node of errorNodes) {
       const message = getVisibleErrorMessage(node);
-      const fiscalReturn = /\bE\d{4,5}\b/i.test(message) || /retorno\s+(?:da\s+)?prefeitura/i.test(message);
+      const fiscalReturn = /\bE\d{4,5}\b/i.test(message) || /retorno\s+(?:da\s+)?prefeitura/i.test(message) ||
+        (/\bCIOT\b/i.test(message) && /\b(?:CTC|ETC)\b/i.test(message) && /(n[aã]o\s+(?:e\s+)?permitid[oa]|proibid[oa]|vedad[oa])/i.test(message));
       if (!isLikelyFiscalError(node, message) && !fiscalReturn) continue;
       const target = fieldForErrorNode(node);
       add(target || node, message, target ? "erro associado ao campo" : "rejeição fiscal da prefeitura");
