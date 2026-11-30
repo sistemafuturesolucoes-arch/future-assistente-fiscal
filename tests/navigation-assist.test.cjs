@@ -306,7 +306,7 @@ test("roteiro local de condutores está ligado ao caminho correto do Manual", ()
   assert.match(knowledgeSource, /getLessonMarkerRoute\(lesson, "Cadastros > Condutores"\)/);
   assert.ok(manualBundle.lessons.find(lesson => lesson.title === "Cadastro de Condutores").screenshots.some(shot => shot.hotspots.some(marker => /Novo Condutor/i.test(marker.title))));
   assert.ok(manualBundle.lessons.find(lesson => lesson.title === "Cadastro de Condutores").screenshots.some(shot => shot.hotspots.some(marker => marker.title === "Campo CPF")));
-  assert.match(knowledgeSource, /"Nome", "field"/);
+  assert.ok(manualBundle.lessons.find(lesson => lesson.title === "Cadastro de Condutores").screenshots.some(shot => shot.hotspots.some(marker => marker.title === "Campo Nome")));
 });
 test("botão Parar permanece disponível enquanto a orientação visual continua após a resposta da IA", () => {
   assert.ok(source.includes("stopButton.disabled = !(guideState || navigationGuideActive || voiceIsSpeaking)"));
