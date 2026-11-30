@@ -442,7 +442,7 @@ test("roteiro genérico de cada aula inclui todos os marcadores únicos na ordem
     const question = "Como executar a rotina " + lesson.title;
     const plan = ctx.knowledge.getLocalNavigationPlan(question);
     assert.ok(Array.isArray(plan) && plan.length, "sem roteiro para a aula: " + lesson.title);
-    const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+    const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     const routeParts = String(lesson.path || "").split(/\\s*>\\s*/).map(part => part.trim())
       .filter(part => part && !/^(menu lateral|tela inicial|menu)$/i.test(part));
     const routeAliases = new Set(routeParts.map(normalize));
@@ -575,7 +575,7 @@ test("rota de edição de grupo tributário nunca apresenta a ação destrutiva 
 test("todas as 26 aulas podem ser percorridas pela rota local com os marcadores na ordem do Manual", async () => {
   const ctx = createKnowledgeContext();
   await ctx.knowledge.load({ route: "/app/dashboard" });
-  const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLowerCase().replace(/\\s+/g, " ");
+  const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\\s+/g, " ");
   for (const lesson of manualBundle.lessons) {
     const plan = ctx.knowledge.getLocalNavigationPlan("Me guie pela aula " + lesson.title);
     assert.ok(Array.isArray(plan) && plan.length, "sem rota local para: " + lesson.title);
