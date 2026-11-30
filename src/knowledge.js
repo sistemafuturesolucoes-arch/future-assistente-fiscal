@@ -418,7 +418,15 @@
         /nfs.?e/.test(normalize(item.title + " " + item.path))
         && /(emitir|emissao|gerenciar notas fiscais)/.test(normalize(item.title))
       );
-      if (lesson) return getLessonMarkerRoute(lesson, lesson.path || "Documentos > NFS-e");
+      if (lesson) {
+        const plan = getLessonMarkerRoute(lesson, lesson.path || "Documentos > NFS-e");
+        // A captura inicial também mostra um atalho de cadastro de serviço,
+        // mas ele não faz parte da emissão de NFS-e.
+        return plan.filter(step => !(
+          normalize(step.label) === "novo servico"
+          && /cadastr/.test(normalize(step.description))
+        ));
+      }
     }
 
     if (/\bcsc\b/.test(q)) {
