@@ -463,7 +463,7 @@ test("roteiro genérico de cada aula inclui todos os marcadores únicos na ordem
     };
     (lesson.hotspots || []).forEach(add);
     (lesson.screenshots || []).forEach(shot => (shot.hotspots || []).forEach(add));
-    const actual = plan.filter(step => step.manualMarker?.id).map(step => step.manualMarker.id);
+    const actual = Array.from(plan.filter(step => step.manualMarker?.id), step => step.manualMarker.id);
     assert.deepEqual(actual, expected, "os marcadores devem aparecer na mesma ordem do Manual: " + lesson.title);
   }
 });
