@@ -181,6 +181,21 @@ test("revisão reconhece rejeição CIOT de transportador CTC/ETC e não fica pr
   assert.match(source, /a revisão foi liberada para nova tentativa/);
 });
 
+test("revisão de transporte confere valores visíveis, preserva privacidade e solicita CNPJ quando necessário", () => {
+  assert.match(source, /function isTransportDocumentScreen/);
+  assert.match(source, /function collectTransportReviewSnapshot/);
+  assert.match(source, /CONFERÊNCIA COMPLETA dos campos visíveis/);
+  assert.match(source, /Situação do CNPJ/);
+  assert.match(source, /valor omitido por privacidade/);
+  assert.match(source, /peça explicitamente ao usuário que informe o CNPJ/);
+  assert.match(source, /campos visíveis preenchidos/);
+  assert.match(source, /outras abas ou etapas do formulário não visíveis/);
+  assert.match(source, /input\[type="checkbox"\],input\[type="radio"\]/);
+  assert.match(source, /transportReview \? null : await readSavedDocumentReview/);
+  assert.match(source, /if \(!issues.length && !transportReview\)/);
+  assert.match(source, /includes\("CONFERÊNCIA COMPLETA dos campos visíveis"\)/);
+});
+
 test("erros do Emissor não iniciam diagnóstico automático nem interrompem o chat", () => {
   assert.doesNotMatch(source, /function detectVisibleErrors/);
   assert.doesNotMatch(source, /new MutationObserver\(\(\) => \{[\s\S]{0,180}diagnos/i);
