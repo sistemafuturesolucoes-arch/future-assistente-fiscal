@@ -1069,7 +1069,7 @@
   }
 
   function findElementByMarkerGeometry(step, visibleNodes) {
-    const marker = step?.manualMarker;
+    const marker = step?.manualMarker || step?.targetMarker;
     if (!marker || ![marker.x, marker.y, marker.w, marker.h].every(Number.isFinite)) return null;
     if (marker.x < 0 || marker.y < 0 || marker.w <= 0 || marker.h <= 0 ||
         marker.x + marker.w > 100.5 || marker.y + marker.h > 100.5) return null;
@@ -1456,6 +1456,7 @@
       optional: Boolean(next.optional),
       targetNames: next.targetNames || [],
       manualMarker: next.manualMarker || null,
+      targetMarker: next.targetMarker || null,
       lessonTitle: next.lessonTitle || "",
       moduleTitle: next.moduleTitle || "",
       lessonIndex: next.lessonIndex,
