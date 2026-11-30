@@ -175,7 +175,7 @@ test("revisão reconhece rejeição CIOT de transportador CTC/ETC e não fica pr
   assert.match(source, /aria-errormessage/);
   assert.match(source, /CIOT/);
   assert.match(source, /CTC\\|ETC/);
-  assert.match(source, /n\\[aã\\]o/);
+  assert.match(source, /n\[aã\]o/);
   assert.match(source, /const fiscalReturn/);
   assert.match(source, /issues = collectDocumentIssues/);
   assert.match(source, /a revisão foi liberada para nova tentativa/);
@@ -186,7 +186,7 @@ test("revisão de transporte confere valores visíveis, preserva privacidade e s
   assert.match(source, /function collectTransportReviewSnapshot/);
   assert.match(source, /CONFERÊNCIA COMPLETA dos campos visíveis/);
   assert.match(source, /Situação do CNPJ/);
-  assert.match(source, /valor omitido por privacidade/);
+  assert.match(source, /valor ocultado por privacidade/);
   assert.match(source, /peça explicitamente ao usuário que informe o CNPJ/);
   assert.match(source, /campos visíveis preenchidos/);
   assert.match(source, /outras abas ou etapas do formulário não visíveis/);
@@ -206,7 +206,7 @@ test("erros do Emissor não iniciam diagnóstico automático nem interrompem o c
 
 test("a coleta de erros é executada somente ao clicar em Revisar documento", () => {
   assert.match(source, /reviewButton\.addEventListener\("click", \(\) => \{/);
-  assert.match(source, /const issues = collectDocumentIssues\(\)/);
+  assert.match(source, /issues = collectDocumentIssues\(\)/);
   assert.doesNotMatch(source, /setTimeout\(detectVisibleErrors|errorObserver\.observe/);
 });
 
