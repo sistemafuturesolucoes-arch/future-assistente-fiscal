@@ -696,6 +696,20 @@
     return rect.width > 0 && rect.height > 0 && css.display !== "none" && css.visibility !== "hidden" && css.opacity !== "0";
   }
 
+  function getVisibleErrorMessage(element) {
+    if (!element) return "";
+    const described = (element.getAttribute?.("aria-describedby") || "").split(/\s+/)
+      .filter(Boolean).map(id => document.getElementById(id)?.innerText || "").filter(Boolean).join(" ");
+    const errorId = element.getAttribute?.("aria-errormessage");
+    const describedError = errorId ? document.getElementById(errorId)?.innerText || "" : "";
+    return [element.innerText, element.textContent, element.getAttribute?.("data-message"),
+      element.getAttribute?.("aria-label"), element.getAttribute?.("title"), element.validationMessage,
+      describedError, described]
+      .map(value => String(value || "").replace(/\s+/g, " ").trim())
+      .filter(value => value.length >= 4 && value.length <= 1200)
+      .sort((a, b) => b.length - a.length)[0] || "";
+  }
+
   function fieldForErrorNode(errorNode) {
     if (!errorNode) return null;
     const id = errorNode.id;
@@ -717,18 +731,20 @@
   }
 
   function collectVisibleFiscalReturnMessages() {
+    const isRejection = text => {
+      const hasFiscalContext = /\bE\d{4,5}\b/i.test(text) || /retorno\s+(?:da\s+)?prefeitura/i.test(text) ||
+        (/\bCIOT\b/i.test(text) && /\b(?:CTC|ETC)\b/i.test(text));
+      const hasRejectionLanguage = /(n[aã]o\s+(?:e\s+)?permitid[oa]|proibid[oa]|vedad[oa]|n[aã]o está de acordo|nao esta de acordo|diverg[eê]ncia|rejeitad[oa]|al[ií]quota|ISSQN|falha|erro)/i.test(text);
+      return hasFiscalContext && hasRejectionLanguage;
+    };
     const candidates = [...document.querySelectorAll("body *")].filter(el => {
       if (host.contains(el) || !isVisibleOnPage(el)) return false;
       const text = String(el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
-      return text.length >= 20 && text.length <= 1200 &&
-        (/\bE\d{4,5}\b/i.test(text) || /retorno\s+(?:da\s+)?prefeitura/i.test(text)) &&
-        /(não é permitido|nao e permitido|não está de acordo|nao esta de acordo|divergência|divergencia|Simples Nacional|rejeitad[oa]|alíquota|aliquota|ISSQN|falha|erro)/i.test(text);
+      return text.length >= 20 && text.length <= 1200 && isRejection(text);
     });
     const minimal = candidates.filter(el => ![...el.children].some(child => {
-      const t = String(child.innerText || child.textContent || "").replace(/\s+/g, " ").trim();
-      return t.length >= 20 && t.length <= 1200 &&
-        (/\bE\d{4,5}\b/i.test(t) || /retorno\s+(?:da\s+)?prefeitura/i.test(t)) &&
-        /(não é permitido|nao e permitido|não está de acordo|nao esta de acordo|divergência|divergencia|Simples Nacional|rejeitad[oa]|alíquota|aliquota|ISSQN|falha|erro)/i.test(t);
+      const text = String(child.innerText || child.textContent || "").replace(/\s+/g, " ").trim();
+      return text.length >= 20 && text.length <= 1200 && isRejection(text);
     }));
     return minimal.map(el => String(el.innerText || el.textContent || "").replace(/\s+/g, " ").trim()).slice(0, 5);
   }
@@ -816,7 +832,16 @@
     reviewWash = document.createElement("div");
     reviewWash.className = "review-wash";
     shadow.appendChild(reviewWash);
-    const issues = collectDocumentIssues();
+    let issues;
+    try {
+      issues = collectDocumentIssues();
+    } catch (error) {
+      console.error("Falha ao coletar os erros visíveis do Emissor.", error);
+      clearDocumentReview();
+      status.textContent = "A leitura dos avisos falhou; a revisão foi liberada para nova tentativa.";
+      addMessage("Não consegui ler os avisos desta tela nesta tentativa. O painel foi liberado novamente; tente Revisar documento. Nenhum dado foi alterado.", "bot");
+      return;
+    }
     if (!issues.length) {
       status.textContent = "Revisão visual concluída sem alertas visíveis. Nenhuma captura de tela ou chamada à IA foi necessária.";
       addMessage("A revisão visual não encontrou campos inválidos nem mensagens de rejeição visíveis nesta tela. Isso não garante a correção fiscal do documento; apenas indica que o navegador não encontrou alertas visíveis agora.", "bot");
@@ -1998,7 +2023,7 @@
 
   scheduleGuideRestore();
 
-  const ERROR_TEXT_PATTERN = /\b(erro|error|falha|failed|inv[aá]lid[oa]|invalid|obrigat[oó]ri[oa]|required|n[aã]o foi poss[ií]vel|n[aã]o permitido|n[aã]o pode|n[aã]o corresponde|n[aã]o autorizado|n[aã]o informado|rejeitad[oa]|rejei[cç][aã]o|inconsist[eê]ncia|incompat[ií]vel|duplicad[oa]|j[aá] cadastrad[oa]|fora do padr[aã]o|excede|limite|ausente|n[aã]o encontrado|n[aã]o localizado|preencha|informe|selecione|corrija|aten[cç][aã]o)\b/i;
+  const ERROR_TEXT_PATTERN = /\b(erro|error|falha|failed|inv[aá]lid[oa]|invalid|obrigat[oó]ri[oa]|required|n[aã]o foi poss[ií]vel|n[aã]o permitido|n[aã]o permitida|n[aã]o [eé] permitid[oa]|proibid[oa]|vedad[oa]|n[aã]o pode|n[aã]o corresponde|n[aã]o autorizado|n[aã]o informado|rejeitad[oa]|rejei[cç][aã]o|inconsist[eê]ncia|incompat[ií]vel|duplicad[oa]|j[aá] cadastrad[oa]|fora do padr[aã]o|excede|limite|ausente|n[aã]o encontrado|n[aã]o localizado|preencha|informe|selecione|corrija|aten[cç][aã]o)\b/i;
   const NON_ERROR_TEXT_PATTERN = /\b(sucesso|conclu[ií]d[oa]|salvo com sucesso|opera[cç][aã]o realizada|processado com sucesso)\b/i;
   let requestInProgress = false;
 
