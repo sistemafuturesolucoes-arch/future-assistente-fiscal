@@ -1313,13 +1313,19 @@
       guideState.card.querySelector(".guide-title").textContent = step.title;
       guideState.card.querySelector(".guide-desc").textContent = step.description;
       guideState.card.querySelector(".guide-hint").textContent = step.kind === "info" ? "Leia a apresentação desta aula. Use Próximo passo para percorrer os marcadores na ordem do Manual." : "Nenhum destaque será exibido enquanto o controle não for identificado com segurança. Abra o caminho indicado e avance quando estiver pronto.";
-      if (manualNext) { manualNext.hidden = !step.missingTarget && !manualTourActive && !step.optional; manualNext.textContent = step.optional ? "Pular pesquisa →" : manualTourActive ? "Próximo passo →" : "Já abri — avançar"; }
+      if (manualNext) {
+        manualNext.hidden = !step.missingTarget && !manualTourActive && !step.optional && !step.waitForDateRange;
+        manualNext.textContent = step.waitForDateRange ? "Confirmar período →" : step.optional ? "Pular pesquisa →" : manualTourActive ? "Próximo passo →" : "Já abri — avançar";
+      }
       if (guideState.waitTimer) clearTimeout(guideState.waitTimer);
       return;
     }
     guideState.frame.hidden = false;
     guideState.dismiss.hidden = false;
-    if (manualNext) { manualNext.hidden = !manualTourActive && !step.optional; manualNext.textContent = step.optional ? "Pular pesquisa →" : manualTourActive ? "Próximo passo →" : "Já abri — avançar"; }
+    if (manualNext) {
+      manualNext.hidden = !manualTourActive && !step.optional && !step.waitForDateRange;
+      manualNext.textContent = step.waitForDateRange ? "Confirmar período →" : step.optional ? "Pular pesquisa →" : manualTourActive ? "Próximo passo →" : "Já abri — avançar";
+    }
     step.element.scrollIntoView({ behavior: "auto", block: "center", inline: "nearest" });
     const rect = step.element.getBoundingClientRect();
     const pad = 5;
@@ -1333,7 +1339,9 @@
     guideState.card.querySelector(".guide-title").textContent = step.title;
     guideState.card.querySelector(".guide-desc").textContent = step.description;
     const hint = guideState.card.querySelector(".guide-hint");
-    if (hint) hint.textContent = step.waitForInput
+    if (hint) hint.textContent = step.waitForDateRange
+      ? "Clique no campo Período, escolha a data inicial e a data final no calendário. Depois clique em “Confirmar período” para continuar. A extensão não escolhe datas por você."
+      : step.waitForInput
       ? "Preencha este campo conforme a orientação e saia dele para avançar. A extensão não digita por você."
       : step.kind === "final_action"
         ? "Confira os dados. Quando estiver pronto, clique você mesmo neste botão; a extensão não executa a ação."
@@ -1450,7 +1458,8 @@
     startVisualGuide([{
       element: element || null, title: next.label,
       description: next.kind === "info" || element ? pathDescription : pathDescription + " Ainda não encontrei este controle nesta tela. Abra manualmente o caminho indicado e use “Procurar novamente” ou “Já abri — avançar”. Não vou destacar outro elemento por aproximação.",
-      waitForInput: next.kind === "field",
+      waitForInput: next.kind === "field" && !(/periodo/.test(normalize(next.label)) || next.manualMarker?.id === "ponto-lq6nwg"),
+      waitForDateRange: /periodo/.test(normalize(next.label)) || next.manualMarker?.id === "ponto-lq6nwg",
       kind: next.kind,
       missingTarget: !element,
       optional: Boolean(next.optional),
@@ -1620,6 +1629,17 @@
       const insideTarget = path.some(node => node instanceof Node &&
         (node === current.element || current.element.contains(node)));
       if (insideTarget) return;
+      // O seletor de período pode renderizar o calendário em um portal fora
+      // do campo original (Radix/React DatePicker). Permita a seleção das datas
+      // sem liberar cliques em outras áreas da página.
+      const insideDatePicker = current.waitForDateRange && path.some(node =>
+        node instanceof Element && (
+          node.matches('[role="dialog"],[role="grid"],[data-radix-popper-content-wrapper],[data-day],[data-date],.rdp,.react-datepicker,.react-datepicker-popper')
+          || /calendar|datepicker|date-picker|date-range|daterange/i.test(String(node.className || ""))
+          || (/^(dialog|grid)$/.test(node.getAttribute("role") || "") && /date|calend/i.test(node.getAttribute("aria-label") || ""))
+        )
+      );
+      if (insideDatePicker) return;
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation?.();
@@ -1642,7 +1662,7 @@
       const current = guideState.steps[guideState.index];
       if (!current?.element || !isNode(current.element)) return;
       const clicked = path.find(node => isNode(node) && (node === current.element || current.element.contains(node)));
-      if (!clicked || current.validationField || current.waitForInput) return;
+      if (!clicked || current.validationField || current.waitForInput || current.waitForDateRange) return;
 
       navigationLastCompletedStep = current.title || getElementName(current.element) || "item destacado";
       navigationLastCompletedRoute = location.pathname;
