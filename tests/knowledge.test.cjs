@@ -444,7 +444,7 @@ test("roteiro genérico de cada aula inclui todos os marcadores únicos na ordem
     const plan = ctx.knowledge.getLocalNavigationPlan(question);
     assert.ok(Array.isArray(plan) && plan.length, "sem roteiro para a aula: " + lesson.title);
     const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-    const routeParts = String(lesson.path || "").split(/\\s*>\\s*/).map(part => part.trim())
+    const routeParts = String(lesson.path || "").split(/\s*>\s*/).map(part => part.trim())
       .filter(part => part && !/^(menu lateral|tela inicial|menu)$/i.test(part));
     const routeAliases = new Set(routeParts.map(normalize));
     const expected = [], seen = new Set();
@@ -452,10 +452,10 @@ test("roteiro genérico de cada aula inclui todos os marcadores únicos na ordem
       if (!marker?.title) return;
       const raw = String(marker.title).trim(), n = normalize(raw);
       const aliases = [raw];
-      if (/^menu:\\s*/i.test(raw)) aliases.push(raw.replace(/^menu:\\s*/i, ""));
-      else if (/^menu do\\s+/i.test(raw)) aliases.push(raw.replace(/^menu do\\s+/i, ""));
-      else if (/^menu\\s+/i.test(raw)) aliases.push(raw.replace(/^menu\\s+/i, ""));
-      if (/^(botao|campo|chave|aba)\\s+/.test(n)) aliases.push(raw.replace(/^(bot[aã]o|campo|chave|aba)\\s+/i, ""));
+      if (/^menu:\s*/i.test(raw)) aliases.push(raw.replace(/^menu:\s*/i, ""));
+      else if (/^menu do\s+/i.test(raw)) aliases.push(raw.replace(/^menu do\s+/i, ""));
+      else if (/^menu\s+/i.test(raw)) aliases.push(raw.replace(/^menu\s+/i, ""));
+      if (/^(botao|campo|chave|aba)\s+/.test(n)) aliases.push(raw.replace(/^(bot[aã]o|campo|chave|aba)\s+/i, ""));
       if (/^barra de pesquisa|^campo procurar/.test(n)) aliases.push("Procurar");
       const routeDuplicate = aliases.some(alias => routeAliases.has(normalize(alias)))
         || routeParts.some(part => normalize(part).length >= 3 && n.startsWith(normalize(part) + " "));
@@ -528,7 +528,7 @@ test("rotas de criação percorrem todos os marcadores e terminam na ação fina
     const plan = ctx.knowledge.getLocalNavigationPlan(question);
     assert.ok(plan.length, "sem rota: " + question);
     assert.equal(plan.at(-1).label, lastLabel, "ação final divergente: " + question);
-    const markerIds = new Set(plan.map(step => step.manualMarker?.id).filter(Boolean));
+    const markerIds = new Set(plan.flatMap(step => [step.manualMarker?.id, step.targetMarker?.id]).filter(Boolean));
     const expected = new Set();
     const add = marker => { if (marker?.id) expected.add(marker.id); };
     (lesson.hotspots || []).forEach(add);
@@ -577,21 +577,21 @@ test("rota de edição de grupo tributário nunca apresenta a ação destrutiva 
 test("todas as 26 aulas podem ser percorridas pela rota local com os marcadores na ordem do Manual", async () => {
   const ctx = createKnowledgeContext();
   await ctx.knowledge.load({ route: "/app/dashboard" });
-  const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\\s+/g, " ");
+  const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
   for (const lesson of manualBundle.lessons) {
     const plan = ctx.knowledge.getLocalNavigationPlan("Me guie pela aula " + lesson.title);
     assert.ok(Array.isArray(plan) && plan.length, "sem rota local para: " + lesson.title);
-    const routeParts = String(lesson.path || "").split(/\\s*>\\s*/).map(part => part.trim())
+    const routeParts = String(lesson.path || "").split(/\s*>\s*/).map(part => part.trim())
       .filter(part => part && !/^(menu lateral|tela inicial|menu)$/i.test(part));
     const routeAliases = new Set(routeParts.map(normalize));
     const expected = [], seen = new Set();
     const add = marker => {
       if (!marker?.title) return;
       const title = normalize(marker.title), aliases = [title];
-      if (/^menu:\\s*/.test(title)) aliases.push(title.replace(/^menu:\\s*/, ""));
-      else if (/^menu do\\s+/.test(title)) aliases.push(title.replace(/^menu do\\s+/, ""));
-      else if (/^menu\\s+/.test(title)) aliases.push(title.replace(/^menu\\s+/, ""));
-      if (/^(botao|campo|chave|aba)\\s+/.test(title)) aliases.push(title.replace(/^(botao|campo|chave|aba)\\s+/, ""));
+      if (/^menu:\s*/.test(title)) aliases.push(title.replace(/^menu:\s*/, ""));
+      else if (/^menu do\s+/.test(title)) aliases.push(title.replace(/^menu do\s+/, ""));
+      else if (/^menu\s+/.test(title)) aliases.push(title.replace(/^menu\s+/, ""));
+      if (/^(botao|campo|chave|aba)\s+/.test(title)) aliases.push(title.replace(/^(botao|campo|chave|aba)\s+/, ""));
       if (/^barra de pesquisa|^campo procurar/.test(title)) aliases.push("procurar");
       const duplicate = routeAliases.has(title) || aliases.some(alias => routeAliases.has(alias))
         || routeParts.some(part => normalize(part).length >= 3 && title.startsWith(normalize(part) + " "));
