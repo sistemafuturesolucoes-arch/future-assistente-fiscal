@@ -94,7 +94,8 @@
         // O caminho precisa permanecer completo mesmo quando o Manual também
         // descreve o mesmo menu como marcador (ex.: "Menu Documentos").
         // O marcador duplicado é omitido abaixo, mas a etapa de navegação não.
-        plan.push({ ...makeLessonStep(bundleCache, lesson, label, "click", path, "Abra esta seção para seguir o procedimento documentado no Manual."), lessonTitle: lesson.title || "", lessonId: lesson.id || "" });
+        const routeStep = makeLessonStep(bundleCache, lesson, label, "click", path, "Abra esta seção para seguir o procedimento documentado no Manual.");
+        plan.push({ ...routeStep, targetMarker: routeStep.manualMarker || null, manualMarker: null, lessonTitle: lesson.title || "", lessonId: lesson.id || "" });
       }
     }
     for (const marker of markers) {
