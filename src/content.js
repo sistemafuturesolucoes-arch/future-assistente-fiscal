@@ -1057,7 +1057,7 @@
 
   function getGuideCandidates() {
     return [...document.querySelectorAll(GUIDE_NODE_SELECTOR)]
-      .filter(el => isGuideNodeVisible(el) && isPotentialInteractiveNode(el));
+      .filter(el => isPotentialInteractiveNode(el) && isGuideNodeVisible(el));
   }
 
   function findElementByName(name) {
@@ -1131,7 +1131,7 @@
       const wanted = normalize(name);
       if (!wanted) continue;
       const textNodes = [...document.querySelectorAll("div,span,li,label,p")].filter(el =>
-        isGuideNodeVisible(el) && normalize(el.innerText || el.textContent) === wanted
+        normalize(el.innerText || el.textContent) === wanted && isGuideNodeVisible(el)
       );
       const ancestors = [...new Set(textNodes.flatMap(node => {
         const found = [];
