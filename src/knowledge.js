@@ -239,17 +239,17 @@
   }
 
   function findHotspot(bundle, label, path = "") {
-    const target = normalize(label);
+    const targets = new Set([normalize(label), ...markerTargetNames(label).map(normalize)]);
     const lessons = [...bundle.lessons].sort((a, b) =>
       Number(normalize(b.path) === normalize(path)) - Number(normalize(a.path) === normalize(path))
     );
     for (const lesson of lessons) {
       for (const hotspot of (lesson.hotspots || [])) {
-        if (normalize(hotspot.title) === target) return hotspot;
+        if (markerTargetNames(hotspot.title).some(name => targets.has(normalize(name)))) return hotspot;
       }
       for (const shot of (lesson.screenshots || [])) {
         for (const hotspot of (shot.hotspots || [])) {
-          if (normalize(hotspot.title) === target) return hotspot;
+          if (markerTargetNames(hotspot.title).some(name => targets.has(normalize(name)))) return hotspot;
         }
       }
     }
@@ -450,7 +450,7 @@
         const path = "Cadastros > Veículos";
         const step = (label, kind, description, aliases = []) => {
           const item = makeLessonStep(bundleCache, lesson, label, kind, path, description);
-          return { ...item, targetNames: [...new Set([label, ...aliases])] };
+          return { ...item, lessonTitle: lesson.title || "", lessonId: lesson.id || "", targetNames: [...new Set([label, ...aliases])] };
         };
         const plan = [
           step("Cadastros", "click", "Abra Cadastros no menu lateral."),
