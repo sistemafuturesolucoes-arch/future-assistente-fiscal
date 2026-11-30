@@ -412,6 +412,15 @@
       ];
     }
 
+    // Emissão de NFS-e deve usar a aula de emissão, nunca o cadastro de serviços.
+    if (/\bnfs.?e\b/.test(q) && /\b(emitir|emita|gerar|gere|transmitir|transmita)\b/.test(q)) {
+      const lesson = bundleCache.lessons.find(item =>
+        /nfs.?e/.test(normalize(item.title + " " + item.path))
+        && /(emitir|emissao|gerenciar notas fiscais)/.test(normalize(item.title))
+      );
+      if (lesson) return getLessonMarkerRoute(lesson, lesson.path || "Documentos > NFS-e");
+    }
+
     if (/\bcsc\b/.test(q)) {
       const path = "Configurações > Empresa > Notas Fiscais > NFC-e";
       return [
