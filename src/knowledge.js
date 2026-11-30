@@ -424,7 +424,8 @@
         const plan = getLessonMarkerRoute(lesson, lesson.path || "Documentos > NFS-e");
         // A captura inicial também mostra um atalho de cadastro de serviço,
         // mas ele não faz parte da emissão de NFS-e.
-        return plan.filter(step => !(
+        const explicitlyRequestedLesson = q.includes(normalize(lesson.title));
+        return explicitlyRequestedLesson ? plan : plan.filter(step => !(
           normalize(step.label) === "novo servico"
           && /cadastr/.test(normalize(step.description))
         ));
