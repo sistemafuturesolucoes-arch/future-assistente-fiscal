@@ -823,6 +823,70 @@
     });
   }
 
+  function isTransportDocumentScreen() {
+    const evidence = [
+      document.title,
+      location.pathname,
+      ...[...document.querySelectorAll("h1,h2,h3,[role=heading]")].filter(isVisibleOnPage).map(el => el.innerText || ""),
+      ...[...document.querySelectorAll("label")].filter(isVisibleOnPage).slice(0, 80).map(el => el.innerText || "")
+    ].join(" ").toLowerCase();
+    return /\\b(ciot|ct-e|cte|ct\\s*e|mdf-e|mdfe|manifesto de documentos fiscais|conhecimento de transporte|nota de transporte|transporte de cargas|transportador|rntrc|ve[ií]culo|placa do ve[ií]culo|motorista|tomador do servi[cç]o de transporte)\\b/i.test(evidence);
+  }
+
+  function collectTransportReviewSnapshot() {
+    const controls = [...document.querySelectorAll("input,select,textarea,[role=combobox],[role=checkbox],[role=radio],[role=switch]")]
+      .filter(el => isVisibleOnPage(el) && !host.contains(el))
+      .slice(0, 100);
+    const entries = [];
+    let cnpjState = "não localizado em campo visível";
+    let cpfState = "não localizado em campo visível";
+    for (const control of controls) {
+      const type = String(control.getAttribute("type") || control.tagName || "").toLowerCase();
+      if (["hidden", "password", "file", "button", "submit", "reset"].includes(type)) continue;
+      const names = getElementNames(control).filter(Boolean);
+      const label = names[0] || control.getAttribute("name") || control.id || "Campo sem rótulo";
+      const normalizedLabel = normalize(label);
+      const isCnpj = /\\bcnpj\\b|cadastro nacional da pessoa juridica/.test(normalizedLabel);
+      const isCpf = /\\bcpf\\b|cadastro de pessoa fisica/.test(normalizedLabel);
+      let value = "";
+      if (control.matches("select")) {
+        value = control.selectedOptions ? [...control.selectedOptions].map(option => option.textContent.trim()).filter(Boolean).join(", ") : control.value;
+      } else if (control.matches("[role=checkbox],[role=radio],[role=switch]")) {
+        value = control.getAttribute("aria-checked") || control.getAttribute("aria-pressed") || (control.checked ? "true" : "false");
+        const visibleText = String(control.innerText || "").replace(/\\s+/g, " ").trim();
+        if (visibleText && visibleText.length < 100) value += " (" + visibleText + ")";
+      } else {
+        value = String(control.value ?? control.getAttribute("aria-valuetext") ?? "").trim();
+      }
+      const filled = Boolean(value && value !== "false" && value !== "—" && value !== "Selecione");
+      if (isCnpj) cnpjState = filled ? "campo visível e preenchido; número omitido por privacidade" : "campo visível, mas vazio ou sem valor legível";
+      if (isCpf) cpfState = filled ? "campo visível e preenchido; número omitido por privacidade" : "campo visível, mas vazio ou sem valor legível";
+      const sensitive = isCnpj || isCpf || /e-?mail|telefone|celular|senha|password|pin|token|certificado|chave privada|c[oó]digo de acesso/i.test(label) ||
+        /^(email|tel|password)$/i.test(type);
+      if (sensitive) value = filled ? "[valor ocultado por privacidade]" : "[vazio/não informado]";
+      else {
+        value = redactSensitiveText(value)
+          .replace(/\\b\\d{44}\\b/g, "[chave de acesso ocultada]")
+          .replace(/\\b(?:\\+?55\\s*)?(?:\\(?\\d{2}\\)?\\s*)?9?\\d{4}[-\\s]?\\d{4}\\b/g, "[telefone ocultado]")
+          .slice(0, 180);
+      }
+      const flags = [
+        control.required || control.getAttribute("aria-required") === "true" ? "obrigatório" : "",
+        control.disabled || control.getAttribute("aria-disabled") === "true" ? "desabilitado" : "",
+        control.getAttribute("aria-invalid") === "true" || control.matches(":invalid") ? "inválido" : ""
+      ].filter(Boolean).join(", ");
+      entries.push("- " + label.slice(0, 100) + ": " + (filled ? value : "[sem valor]") + (flags ? " (" + flags + ")" : ""));
+    }
+    return [
+      "CONFERÊNCIA ESTRUTURADA DA NOTA DE TRANSPORTE (valores legíveis dos campos não sensíveis):",
+      "Quantidade de controles visíveis examinados: " + controls.length,
+      "Situação do CNPJ: " + cnpjState,
+      "Situação do CPF: " + cpfState,
+      "Campos e valores visíveis:",
+      ...(entries.length ? entries : ["- Nenhum campo de formulário legível foi encontrado."])
+    ].join("\\n").slice(0, 14000);
+  }
+
   async function reviewDocument() {
     if (reviewActive || requestInProgress) return;
     reviewActive = true;
@@ -833,6 +897,8 @@
     reviewWash = document.createElement("div");
     reviewWash.className = "review-wash";
     shadow.appendChild(reviewWash);
+    const transportReview = isTransportDocumentScreen();
+    const transportSnapshot = transportReview ? collectTransportReviewSnapshot() : "";
     let issues;
     try {
       issues = collectDocumentIssues();
@@ -843,7 +909,7 @@
       addMessage("Não consegui ler os avisos desta tela nesta tentativa. O painel foi liberado novamente; tente Revisar documento. Nenhum dado foi alterado.", "bot");
       return;
     }
-    if (!issues.length) {
+    if (!issues.length && !transportReview) {
       status.textContent = "Revisão visual concluída sem alertas visíveis. Nenhuma captura de tela ou chamada à IA foi necessária.";
       addMessage("A revisão visual não encontrou campos inválidos nem mensagens de rejeição visíveis nesta tela. Isso não garante a correção fiscal do documento; apenas indica que o navegador não encontrou alertas visíveis agora.", "bot");
       reviewButton.disabled = false;
@@ -866,22 +932,26 @@
     window.addEventListener("resize", reviewReposition);
     positionReviewFrames();
     addMessage("🟣 Revisão iniciada. A tela está destacada em roxo enquanto verifico os campos e mensagens de validação visíveis.", "bot");
-    status.textContent = "IA revisando o documento…";
+    status.textContent = transportReview ? "Conferindo os campos visíveis da nota de transporte…" : "IA revisando o documento…";
     const issueSummary = issues.length
       ? issues.map((issue, index) => (index + 1) + ". " + issue.title + ": " + issue.message + " (" + issue.source + ")").join("\n")
       : "Nenhum campo inválido ou alerta de erro visível foi identificado pelo navegador nesta tela.";
     const question = [
-      "Faça uma revisão orientativa do documento atualmente aberto no Emissor Fiscal.",
-      "Sinais visíveis de validação identificados pela extensão (ela não leu os valores preenchidos):", issueSummary,
+      transportReview
+        ? "Faça uma CONFERÊNCIA COMPLETA da nota/documento de transporte atualmente aberto no Emissor Fiscal. Verifique todos os campos visíveis preenchidos, coerência entre remetente, destinatário, tomador, transportador, veículo, motorista, carga, percurso, tributação, valores, datas, CFOP/CST e demais campos aplicáveis ao tipo de documento. Não presuma que todos esses campos existem: use somente os campos realmente listados abaixo e o Manual Future."
+        : "Faça uma revisão orientativa do documento atualmente aberto no Emissor Fiscal.",
+      transportReview ? transportSnapshot : "Sinais visíveis de validação identificados pela extensão (ela não leu os valores preenchidos): " + issueSummary,
       "",
       "RESPOSTA DIRETA E CURTA: comece pelo erro identificado e pelo código. Use este formato: ERRO: [o que a prefeitura rejeitou]. ONDE: [nome exato do campo destacado]. CORREÇÃO: [uma ação objetiva para o usuário conferir/fazer]. Se houver dois campos envolvidos, liste os dois separadamente. Explique por que em no máximo duas frases. Não comece com saudação, não faça introdução longa, não repita o manual e não gere roteiro genérico de emissão de nota.",
       "Use o Manual Future e os metadados da tela para explicar a correção. Separe erros confirmados de pontos que apenas merecem conferência. Não invente regras fiscais, NCM, CNAE, códigos, alíquotas ou valores. Se o contexto não permitir afirmar qual valor deve ser usado, diga exatamente qual campo conferir e qual informação falta; não mande alterar por tentativa.",
-      "A extensão não lê os valores preenchidos da nota, documentos pessoais, senhas ou certificados. Não afirme que conferiu cálculos ou conteúdo que não foi disponibilizado. Se não houver alertas, diga que a revisão visual não encontrou validações visíveis, mas isso não garante correção fiscal.",
+      transportReview
+        ? "A extensão leu apenas os valores de campos visíveis não sensíveis listados no snapshot. CPF, CNPJ, e-mail, telefone, chave de acesso e credenciais são omitidos por privacidade. Se o CNPJ não estiver legível no Emissor e for necessário para avaliar o enquadramento, cadastro ou regra fiscal, peça explicitamente ao usuário que informe o CNPJ da empresa/estabelecimento e aguarde a resposta para continuar a análise; não tente adivinhar. Não peça senhas, PINs ou certificados. Verifique cada campo efetivamente listado, indique campos vazios/obrigatórios, divergências e relações entre campos. Para cada achado, informe CAMPO, VALOR OBSERVADO (sem dados pessoais), PROBLEMA, COMO CONFERIR/CORRIGIR e o que ainda precisa ser confirmado. Diferencie erro comprovado de ponto de atenção. Se não houver dados suficientes, faça uma pergunta objetiva ao usuário e prossiga depois da resposta."
+        : "A extensão não lê os valores preenchidos da nota, documentos pessoais, senhas ou certificados. Não afirme que conferiu cálculos ou conteúdo que não foi disponibilizado. Se não houver alertas, diga que a revisão visual não encontrou validações visíveis, mas isso não garante correção fiscal.",
       "Não altere campos, não clique, não salve, não emita, não transmita, não autorize e não encerre o documento. Oriente o usuário sobre cada campo identificado e peça conferência manual quando necessário."
     ].join("\n");
     try {
       const fingerprint = await reviewFingerprint(issues);
-      const cachedReview = await readSavedDocumentReview(fingerprint);
+      const cachedReview = transportReview ? null : await readSavedDocumentReview(fingerprint);
       if (cachedReview?.answer) {
         const cachedMessage = addMessage("Orientação recuperada do histórico desta extensão — nenhuma nova chamada ao Gemini foi feita.", "bot");
         renderSafeMarkdown(cachedReview.answer, cachedMessage);
@@ -894,7 +964,7 @@
       if (!reviewText || /Não recebi uma resposta desta vez|Não consegui conectar ao assistente agora|A IA retornou HTTP|A conexão foi interrompida/i.test(reviewText)) {
         throw new Error("A IA não retornou uma análise válida. Os destaques visuais foram mantidos; tente novamente quando a conexão estiver normal.");
       }
-      await saveDocumentReview(fingerprint, reviewText, issues);
+      if (!transportReview) await saveDocumentReview(fingerprint, reviewText, issues);
       if (issues.length) renderReviewIssueCards(issues, reviewMessage);
       status.textContent = "Revisão concluída. Confira cada item e use “Destacar no Emissor” para localizar o campo ou aviso."
       addMessage("Revisão concluída. Os contornos mostram os campos ou avisos encontrados. Clique em “Finalizar revisão” para voltar à tela normal.", "bot");
